@@ -1,1 +1,50 @@
+name: Build World Writer (Windows)
 
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract WorldWriter zip
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter "WorldWriter*.zip" | Select-Object -First 1
+          if (-not $zip) { throw "WorldWriter zip not found" }
+          Write-Host "Extracting $($zip.Name)..."
+          Expand-Archive -Path $zip.FullName -DestinationPath build_src -Force
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        working-directory: build_src/WorldWriter
+        run: npm install
+
+      - name: Build Tauri v2 Windows EXE & Installer
+        working-directory: build_src/WorldWriter
+        run: npm run tauri build
+
+      - name: Upload built executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldWriter-Windows
+          if-no-files-found: warn
+          path: |
+            build_src/WorldWriter/src-tauri/target/release/world-writer.exe
+            build_src/WorldWriter/src-tauri/target/release/bundle/nsis/*.exe
+            build_src/WorldWriter/src-tauri/target/release/bundle/msi/*.msi
