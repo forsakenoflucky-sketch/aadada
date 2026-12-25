@@ -15,13 +15,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract WorldWriter zip
+      - name: Extract WorldWriter zip & patch brain.rs
         shell: pwsh
         run: |
           $zip = Get-ChildItem -Path . -Filter "WorldWriter*.zip" | Select-Object -First 1
           if (-not $zip) { throw "WorldWriter zip not found" }
-          Write-Host "Extracting $($zip.Name)..."
           Expand-Archive -Path $zip.FullName -DestinationPath build_src -Force
+          $brain = "build_src/WorldWriter/src-tauri/src/brain.rs"
+          (Get-Content $brain -Raw) -replace 'let system_prompt = .*?;', 'let system_prompt = r#"Return ONLY a JSON array of Roblox FastFlags: [{"name":"DFIntTaskSchedulerTargetFps","value":240,"description":"..."}]"#;' | Set-Content $brain -Encoding UTF8 -NoNewline
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
